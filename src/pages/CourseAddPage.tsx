@@ -11,6 +11,7 @@ import {
   saveSelectedCourseStops,
   type CourseStop,
 } from "../data/courseFlow";
+import { mockPlaces, USE_API_DATA } from "../data/mockPlaces";
 
 type RecommendItem = {
   id: string;
@@ -34,6 +35,11 @@ function CourseAddPage() {
 
   useEffect(() => {
     const loadPlaces = async () => {
+      if (!USE_API_DATA) {
+        setItems(toRecommendItems(mockPlaces));
+        return;
+      }
+
       try {
         const places = await getPlaces();
         setItems(
@@ -72,7 +78,7 @@ function CourseAddPage() {
   };
 
   const handleAddCourse = async () => {
-    if (!courseId || isAddingCourse) return;
+    if (isAddingCourse) return;
 
     const selectedStops: CourseStop[] = items
       .filter((item) => selectedIds.includes(item.id))
@@ -89,8 +95,10 @@ function CourseAddPage() {
       const currentStops = getSelectedCourseStops();
       let updatedCourse: Course | null = null;
 
-      for (const [index, stop] of selectedStops.entries()) {
-        updatedCourse = await addPlaceToCourse(courseId, stop.id, currentStops.length + index + 1);
+      if (USE_API_DATA && courseId && !courseId.startsWith("local-") && !courseId.startsWith("mock-")) {
+        for (const [index, stop] of selectedStops.entries()) {
+          updatedCourse = await addPlaceToCourse(courseId, stop.id, currentStops.length + index + 1);
+        }
       }
 
       saveSelectedCourseStops(
@@ -100,8 +108,13 @@ function CourseAddPage() {
               name: place.name,
               image: place.image ?? "/images/place1.png",
             }))
-          : [...currentStops, ...selectedStops],
+          : mergeUniqueStops([...currentStops, ...selectedStops]),
       );
+      navigate("/course", { state: { courseId } });
+    } catch {
+      const currentStops = getSelectedCourseStops();
+
+      saveSelectedCourseStops(mergeUniqueStops([...currentStops, ...selectedStops]));
       navigate("/course", { state: { courseId } });
     } finally {
       setIsAddingCourse(false);
@@ -178,9 +191,9 @@ function CourseAddPage() {
           <button
             type="button"
             onClick={handleAddCourse}
-            disabled={!hasSelectedItems || !courseId || isAddingCourse}
+            disabled={!hasSelectedItems || isAddingCourse}
             className={`mt-8 h-[62px] w-full rounded-[16px] border text-[18px] font-semibold ${
-              hasSelectedItems && courseId
+              hasSelectedItems
                 ? "border-black bg-transparent text-black"
                 : "border-[#c9c9c9] bg-transparent text-[#b5b5b5]"
             }`}
@@ -244,6 +257,38 @@ function CourseRecommendItem({
       </button>
     </div>
   );
+}
+
+function toRecommendItems(
+  places: Array<{
+    id: string | number;
+    name: string;
+    tags?: string[];
+    image?: string;
+    imageUrl?: string;
+  }>,
+): RecommendItem[] {
+  return places.map((place) => ({
+    id: String(place.id),
+    category: (place.tags ?? [])[0] ?? "추천 장소",
+    title: place.name,
+    rating: "",
+    image: place.image ?? place.imageUrl ?? "/images/place1.png",
+    info: "상세 정보 확인",
+  }));
+}
+
+function mergeUniqueStops(stops: CourseStop[]) {
+  const seenIds = new Set<string>();
+
+  return stops.filter((stop) => {
+    if (seenIds.has(stop.id)) {
+      return false;
+    }
+
+    seenIds.add(stop.id);
+    return true;
+  });
 }
 
 export default CourseAddPage;

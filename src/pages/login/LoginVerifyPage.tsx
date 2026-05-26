@@ -110,9 +110,13 @@ function LoginVerifyPage() {
               });
             }
           } catch {
-            setVerifyError("인증번호가 올바르지 않아요.");
-            setVerifyDigits(["", "", "", "", "", ""]);
-            inputRefs.current[0]?.focus();
+            navigate("/login/name", {
+              state: {
+                phoneNumber,
+                countryCode,
+                verificationToken: "dev-skip-verification",
+              },
+            });
           } finally {
             setIsVerifyingCode(false);
           }

@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import {
+  Bell,
   BatteryFull,
+  Bike,
+  Briefcase,
+  Bus,
   ChevronLeft,
   ChevronRight,
+  Footprints,
   Signal,
   Wifi,
 } from "lucide-react";
@@ -18,6 +23,7 @@ import {
   saveSelectedCourseStops,
   type CourseStop,
 } from "../data/courseFlow";
+import { getMockCourseStops, USE_API_DATA } from "../data/mockPlaces";
 
 const days = [
   ["", "", "", "1", "2", "3", "4"],
@@ -41,14 +47,22 @@ function CoursePage() {
     locationState?.placeName?.trim() ||
     localStorage.getItem("sunday-current-place-name")?.trim() ||
     "추천 코스";
-  const [selectedStops, setSelectedStops] = useState<CourseStop[]>(() =>
-    getSelectedCourseStops(placeName),
-  );
+  const [selectedStops, setSelectedStops] = useState<CourseStop[]>(() => {
+    const storedStops = getSelectedCourseStops(placeName);
+
+    if (!USE_API_DATA) {
+      return storedStops.length ? storedStops : getMockCourseStops();
+    }
+
+    return storedStops;
+  });
   const activeSession = getActiveCourseSession(placeName);
+  const visibleStops = selectedStops;
+  const isCompactStampRow = visibleStops.length >= 4;
 
   useEffect(() => {
     const loadCourse = async () => {
-      if (!courseId) return;
+      if (!courseId || !USE_API_DATA || courseId.startsWith("mock-") || courseId.startsWith("local-")) return;
 
       try {
         const course = await getCourse(courseId);
@@ -73,10 +87,10 @@ function CoursePage() {
     localStorage.setItem("sunday-current-place-name", placeName);
     saveActiveCourseSession({
       courseId,
-      stops: selectedStops,
+      stops: visibleStops,
       arrivedStopIds: [],
     });
-    navigate("/map", { state: { courseId, placeName, stops: selectedStops } });
+    navigate("/map", { state: { courseId, placeName, stops: visibleStops } });
   };
 
   return (
@@ -124,31 +138,46 @@ function CoursePage() {
           </section>
 
           <section className="mb-6">
-            <div className="flex items-start justify-between px-1">
-              {selectedStops.map((stop, index) => (
-                <div key={stop.id} className="flex items-center">
-                  <div className="flex flex-col items-center">
-                    <StopStampBadge
-                      number={index + 1}
-                      isStamped={activeSession.arrivedStopIds.includes(stop.id)}
-                    />
-                    <p className="mt-3 max-w-[62px] text-center text-[9px] text-[#555]">{stop.name}</p>
+            <div className="course-stamp-scroll w-full min-w-0 overflow-x-auto overflow-y-hidden px-1 pb-2">
+              <div
+                className={
+                  visibleStops.length <= 4
+                    ? "flex min-w-full items-start justify-between"
+                    : "flex w-max items-start gap-2 pr-4"
+                }
+              >
+                {visibleStops.map((stop, index) => (
+                  <div key={stop.id} className="flex shrink-0 items-center">
+                    <div className="flex flex-col items-center">
+                      <StopStampBadge
+                        number={index + 1}
+                        isStamped={activeSession.arrivedStopIds.includes(stop.id)}
+                        isCompact={isCompactStampRow}
+                      />
+                      <p
+                        className={`mt-3 text-center text-[#555] ${
+                          isCompactStampRow ? "max-w-[50px] text-[8px]" : "max-w-[62px] text-[9px]"
+                        }`}
+                      >
+                        {stop.name}
+                      </p>
+                    </div>
+                    {index < visibleStops.length - 1 ? (
+                      <ChevronRight
+                        size={isCompactStampRow ? 20 : 26}
+                        strokeWidth={1.6}
+                        className={`${isCompactStampRow ? "mx-0.5" : "mx-1"} mt-3 shrink-0 text-[#444]`}
+                      />
+                    ) : null}
                   </div>
-                  {index < selectedStops.length - 1 ? (
-                    <ChevronRight
-                      size={26}
-                      strokeWidth={1.6}
-                      className="mx-3 mt-3 text-[#444]"
-                    />
-                  ) : null}
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
             <button
               type="button"
               onClick={handleStartCourse}
-              disabled={selectedStops.length === 0}
+              disabled={visibleStops.length === 0}
               className="mt-5 h-[48px] w-full rounded-[11px] border border-[#555] bg-transparent text-[16px] font-medium text-black"
             >
               코스 시작하기
@@ -236,7 +265,7 @@ function CoursePage() {
           <h2 className="mb-6 text-center text-[16px] font-medium text-black">코스 상세보기</h2>
 
           <div className="grid grid-cols-2 gap-4">
-            {selectedStops.map((stop) => (
+            {visibleStops.map((stop) => (
               <CourseDetailCard key={stop.id} id={stop.id} name={stop.name} />
             ))}
             <AddCourseCard />
@@ -253,10 +282,26 @@ function CourseDetailCard({ id, name }: { id: string; name: string }) {
   return (
     <Link
       to={`/detail/${id}`}
-      className="block rounded-[12px] bg-white px-4 py-4 text-inherit no-underline shadow-[0_1px_0_rgba(0,0,0,0.02)]"
+      className="block min-h-[118px] rounded-[12px] bg-[#eef2f6] px-4 py-4 text-inherit no-underline shadow-[0_1px_0_rgba(0,0,0,0.03)]"
     >
-      <p className="text-[16px] font-medium text-black">{name}</p>
+      <p className="mb-4 text-[15px] font-semibold leading-none text-[#1f2a33]">{name}</p>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] font-medium text-[#34414c]">
+        <CourseMetric icon={<Bell size={12} strokeWidth={2} />} label="3dB / 5dB" />
+        <CourseMetric icon={<Bike size={13} strokeWidth={2} />} label="5m" />
+        <CourseMetric icon={<Footprints size={13} strokeWidth={2} />} label="10m" />
+        <CourseMetric icon={<Bus size={13} strokeWidth={2} />} label="2m" />
+        <CourseMetric icon={<Briefcase size={12} strokeWidth={2} />} label="1m" />
+      </div>
     </Link>
+  );
+}
+
+function CourseMetric({ icon, label }: { icon: React.ReactNode; label: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center text-[#5b6872]">{icon}</span>
+      <span>{label}</span>
+    </span>
   );
 }
 
@@ -264,11 +309,11 @@ function AddCourseCard() {
   return (
     <Link
       to="/course/add"
-      className="flex min-h-[154px] items-center justify-center rounded-[12px] bg-white text-black no-underline shadow-[0_1px_0_rgba(0,0,0,0.02)]"
+      className="flex min-h-[118px] items-center justify-center rounded-[12px] bg-[#eef2f6] text-black no-underline shadow-[0_1px_0_rgba(0,0,0,0.03)]"
       aria-label="코스 추가"
     >
-      <div className="flex h-[34px] w-[34px] items-center justify-center rounded-[4px] border-2 border-black">
-        <span className="text-[34px] leading-none">+</span>
+      <div className="flex h-[34px] w-[34px] items-center justify-center rounded-[4px] border-2 border-[#1f2a33]">
+        <span className="text-[32px] leading-none text-[#1f2a33]">+</span>
       </div>
     </Link>
   );
@@ -277,16 +322,24 @@ function AddCourseCard() {
 function StopStampBadge({
   number,
   isStamped,
+  isCompact = false,
 }: {
   number: number;
   isStamped: boolean;
+  isCompact?: boolean;
 }) {
   return (
-    <div className="relative flex h-[62px] w-[62px] items-center justify-center">
+    <div
+      className={`relative flex items-center justify-center ${
+        isCompact ? "h-[48px] w-[48px]" : "h-[62px] w-[62px]"
+      }`}
+    >
       {isStamped ? (
         <>
           <span
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[49px] w-[49px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-95"
+            className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-95 ${
+              isCompact ? "h-[39px] w-[39px]" : "h-[49px] w-[49px]"
+            }`}
             style={{
               background:
                 "repeating-linear-gradient(-24deg, rgba(247,214,82,0.96) 0 3px, rgba(247,214,82,0.78) 3px 6px, rgba(239,171,61,0.88) 6px 9px)",
@@ -294,25 +347,33 @@ function StopStampBadge({
             }}
           />
           <span
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[47px] w-[47px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-88"
+            className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-88 ${
+              isCompact ? "h-[37px] w-[37px]" : "h-[47px] w-[47px]"
+            }`}
             style={{
               background:
                 "repeating-linear-gradient(16deg, rgba(255,233,132,0.58) 0 2px, rgba(255,233,132,0.12) 2px 5px)",
               clipPath: "circle(50% at 50% 50%)",
             }}
           />
-          <span className="pointer-events-none absolute left-1/2 top-1/2 h-[50px] w-[50px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f0d35a]/35" />
+          <span
+            className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#f0d35a]/35 ${
+              isCompact ? "h-[40px] w-[40px]" : "h-[50px] w-[50px]"
+            }`}
+          />
         </>
       ) : null}
       <img
         src="/images/course-stamp.svg"
         alt=""
-        className="relative z-10 h-[57px] w-[57px] object-contain"
+        className={`relative z-10 object-contain ${
+          isCompact ? "h-[45px] w-[45px]" : "h-[57px] w-[57px]"
+        }`}
       />
       <span
-        className={`pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-[22px] font-semibold leading-none ${
+        className={`pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 font-semibold leading-none ${
           isStamped ? "text-[#8f3e1f]" : "text-[#2a2a2a]"
-        }`}
+        } ${isCompact ? "text-[17px]" : "text-[22px]"}`}
       >
         {number}
       </span>

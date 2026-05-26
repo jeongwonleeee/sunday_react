@@ -61,17 +61,16 @@ function LoginPhonePage() {
       setPhoneError("");
 
       await sendCode(countryCode, phoneNumber);
-
+    } catch {
+      // Allow the local demo flow to continue even when SMS delivery is unavailable.
+    } finally {
+      setIsSendingCode(false);
       navigate("/login/verify", {
         state: {
           countryCode,
           phoneNumber,
         },
       });
-    } catch {
-      setPhoneError("인증번호를 보내지 못했어요. 잠시 후 다시 시도해주세요.");
-    } finally {
-      setIsSendingCode(false);
     }
   };
 

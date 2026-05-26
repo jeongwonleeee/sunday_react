@@ -76,6 +76,24 @@ body {
   scrollbar-width: none;
 }
 
+.course-stamp-scroll {
+  scrollbar-color: #cbd3dc #edf1f5;
+  scrollbar-width: thin;
+}
+
+.course-stamp-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.course-stamp-scroll::-webkit-scrollbar-track {
+  background: #edf1f5;
+}
+
+.course-stamp-scroll::-webkit-scrollbar-thumb {
+  background: #cbd3dc;
+  border-radius: 999px;
+}
+
 .login-page-bg {
   min-height: 100vh;
   width: 100%;

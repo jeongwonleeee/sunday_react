@@ -8,6 +8,7 @@ import { getPlaces } from "../api/places";
 import type { Course, Place } from "../api/types";
 import BottomTabBar from "../components/BottomTabBar";
 import { saveCurrentCourseId, saveSelectedCourseStops, type CourseStop } from "../data/courseFlow";
+import { mockPlaces, mockVisitedPlaces, USE_API_DATA } from "../data/mockPlaces";
 
 const activityOptions = [
   {
@@ -39,7 +40,7 @@ type VisitedPlace = {
   subtitle: string;
 };
 
-const visitedPlaces: VisitedPlace[] = [];
+const visitedPlaces: VisitedPlace[] = mockVisitedPlaces;
 
 export default function MainPage() {
   const navigate = useNavigate();
@@ -52,11 +53,16 @@ export default function MainPage() {
 
   useEffect(() => {
     const loadPlaces = async () => {
+      if (!USE_API_DATA) {
+        setRecommendedPlaces(mockPlaces.slice(0, 3));
+        return;
+      }
+
       try {
         const places = await getPlaces();
-        setRecommendedPlaces(places);
+        setRecommendedPlaces(places.length ? places : mockPlaces);
       } catch {
-        setRecommendedPlaces([]);
+        setRecommendedPlaces(mockPlaces);
       }
     };
 
@@ -77,11 +83,19 @@ export default function MainPage() {
     try {
       setIsCreatingCourse(true);
       setSelectedActivity(mood);
-      const userId = Number(getCurrentUserId());
 
-      if (!Number.isFinite(userId)) {
-        throw new Error("로그인 정보가 없어요.");
+      if (!USE_API_DATA) {
+        const nextCourseId = `mock-${Date.now()}`;
+        const nextStops = toCourseStopsFromPlaces(mockPlaces);
+
+        saveCurrentCourseId(nextCourseId);
+        saveSelectedCourseStops(nextStops);
+        setIsRecommendModalOpen(false);
+        navigate("/course", { state: { courseId: nextCourseId } });
+        return;
       }
+
+      const userId = Number(getCurrentUserId() ?? 1);
 
       const course = await createCourse({
         userId,
@@ -89,17 +103,25 @@ export default function MainPage() {
         date: getTodayDateString(),
       });
       const stops = toCourseStops(course);
+      const nextCourseId = course.id || `local-${Date.now()}`;
+      const nextStops = stops.length
+        ? stops
+        : toCourseStopsFromPlaces(recommendedPlaces.length ? recommendedPlaces : mockPlaces);
 
-      if (course.id) {
-        saveCurrentCourseId(course.id);
-      }
-
-      saveSelectedCourseStops(stops);
+      saveCurrentCourseId(nextCourseId);
+      saveSelectedCourseStops(nextStops);
       setIsRecommendModalOpen(false);
-      navigate("/course", { state: { courseId: course.id } });
+      navigate("/course", { state: { courseId: nextCourseId } });
     } catch {
+      const nextCourseId = `local-${Date.now()}`;
+      const nextStops = toCourseStopsFromPlaces(
+        recommendedPlaces.length ? recommendedPlaces : mockPlaces,
+      );
+
+      saveCurrentCourseId(nextCourseId);
+      saveSelectedCourseStops(nextStops);
       setIsRecommendModalOpen(false);
-      navigate("/course");
+      navigate("/course", { state: { courseId: nextCourseId } });
     } finally {
       setIsCreatingCourse(false);
     }
@@ -302,11 +324,11 @@ type RecommendPlaceCardProps = {
 
 function RecommendPlaceCard({ id, image, name }: RecommendPlaceCardProps) {
   return (
-    <Link to={`/detail/${id}`} className="min-w-[132px] shrink-0 text-inherit no-underline">
-      <div className="mb-2 h-[132px] w-[132px] overflow-hidden rounded-full">
+    <Link to={`/detail/${id}`} className="min-w-[104px] shrink-0 text-inherit no-underline">
+      <div className="mb-2 h-[104px] w-[104px] overflow-hidden rounded-full">
         <img src={image} alt={name} className="h-full w-full object-cover" />
       </div>
-      <p className="text-center text-[14px] text-black">{name}</p>
+      <p className="text-center text-[13px] text-black">{name}</p>
     </Link>
   );
 }
@@ -320,5 +342,13 @@ function toCourseStops(course: Course): CourseStop[] {
     id: place.id,
     name: place.name,
     image: place.image ?? "/images/place1.png",
+  }));
+}
+
+function toCourseStopsFromPlaces(places: Place[]): CourseStop[] {
+  return places.slice(0, 3).map((place) => ({
+    id: String(place.id),
+    name: place.name,
+    image: place.image ?? place.imageUrl ?? "/images/place1.png",
   }));
 }
